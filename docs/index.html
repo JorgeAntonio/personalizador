@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Personalizador · Iconos, cursores y carpetas de Windows en pixel art</title>
+<meta name="description" content="App gratis y de código abierto para convertir los iconos, cursores y carpetas de Windows en pixel art. Todo se puede restaurar.">
+<meta property="og:title" content="Personalizador: Windows en pixel art">
+<meta property="og:description" content="Iconos, cursores y carpetas de Windows en pixel art, en un clic. Gratis, abierto y todo se puede deshacer.">
+<meta property="og:image" content="https://jart352.github.io/personalizador/img/banner.png">
+<meta property="og:url" content="https://jart352.github.io/personalizador/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/personalizador.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --fondo: #0b161c; --panel: #12303a; --borde: #35746c; --acento: #1bc5a0;
+    --claro: #d1f8e8; --oro: #ffcc75; --oro2: #ffb347; --oscuro: #0b252b;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--fondo); color: var(--claro);
+    font-family: "Pixelify Sans", system-ui, sans-serif; font-size: 18px; line-height: 1.55;
+    background-image:
+      radial-gradient(2px 2px at 12% 18%, #35746c 50%, transparent 51%),
+      radial-gradient(2px 2px at 72% 12%, #ffcc75 50%, transparent 51%),
+      radial-gradient(3px 3px at 88% 64%, #1bc5a0 50%, transparent 51%),
+      radial-gradient(2px 2px at 30% 80%, #35746c 50%, transparent 51%),
+      radial-gradient(2px 2px at 52% 44%, #284650 50%, transparent 51%);
+    background-size: 640px 520px;
+  }
+  img { image-rendering: pixelated; max-width: 100%; display: block; }
+  a { color: var(--acento); }
+  .ancho { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+  header { padding: 64px 0 32px; text-align: center; }
+  header img.banner { border: 4px solid var(--borde); margin: 0 auto 32px; }
+  h1 { font-size: clamp(36px, 6vw, 64px); color: var(--acento); margin: 0 0 8px; font-weight: 600; letter-spacing: 1px; }
+  .lema { font-size: clamp(18px, 2.4vw, 24px); margin: 0 auto 28px; max-width: 760px; }
+  .botones { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+  .boton {
+    display: inline-block; padding: 14px 26px; font: inherit; font-size: 20px; text-decoration: none; cursor: pointer;
+    color: #3a1f0b; background: var(--oro2); border: 4px solid var(--oscuro);
+    box-shadow: inset 0 4px 0 #ffda8d, inset 0 -4px 0 #d9822b, 0 6px 0 #04141888;
+    transition: transform .08s;
+  }
+  .boton:hover { transform: translateY(-2px); background: #ffc76a; }
+  .boton:active { transform: translateY(3px); box-shadow: inset 0 4px 0 #ffda8d, inset 0 -4px 0 #d9822b; }
+  .boton.secundario { background: var(--panel); color: var(--claro); box-shadow: inset 0 4px 0 #1d4b55, inset 0 -4px 0 #0b252b, 0 6px 0 #04141888; }
+  .nota { font-size: 15px; opacity: .75; margin-top: 14px; }
+  section { padding: 48px 0; }
+  h2 { color: var(--oro); font-size: 32px; font-weight: 600; margin: 0 0 24px; text-align: center; }
+  .rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+  .tarjeta { background: var(--panel); border: 4px solid var(--borde); padding: 20px; }
+  .tarjeta b { color: var(--acento); font-size: 20px; display: block; margin-bottom: 6px; }
+  .galeria { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 18px; }
+  .galeria figure { margin: 0; border: 4px solid var(--borde); background: var(--panel); }
+  .galeria img { image-rendering: auto; }
+  .galeria figcaption { padding: 8px 12px; font-size: 16px; }
+  .paso { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 14px; }
+  .num { flex: none; width: 40px; height: 40px; display: grid; place-items: center; background: var(--acento); color: var(--oscuro); font-weight: 600; border: 3px solid var(--oscuro); }
+  footer { text-align: center; padding: 48px 0 64px; font-size: 15px; opacity: .85; }
+  footer img { margin: 12px auto; }
+  @media (max-width: 520px) { .galeria { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header class="ancho">
+  <img class="banner" src="img/banner.png" alt="Personalizador: iconos, cursores y carpetas de Windows en pixel art" width="1280" height="640">
+  <h1>Personalizador</h1>
+  <p class="lema">Convierte los iconos, cursores y carpetas de Windows en <b>pixel art</b>, o ponles tus propias imágenes. Todo en un clic y todo se puede deshacer.</p>
+  <div class="botones">
+    <a class="boton" href="https://github.com/jArt352/personalizador/releases/latest">⬇ Descargar gratis</a>
+    <a class="boton secundario" href="https://github.com/jArt352/personalizador">★ Ver en GitHub</a>
+  </div>
+  <p class="nota">Windows 10 y 11 · Sin instalación · Código abierto (MIT)</p>
+</header>
+
+<section class="ancho">
+  <h2>Antes y después</h2>
+  <img src="img/antes-despues.png" alt="Iconos de Windows antes y después de pasarlos a pixel art" width="1280" height="420" style="border:4px solid var(--borde)">
+</section>
+
+<section class="ancho">
+  <h2>Qué puedes personalizar</h2>
+  <div class="rejilla">
+    <div class="tarjeta"><b>🖥️ Apps</b>Cambia el icono en el escritorio, Inicio y la barra a la vez, incluidas las apps de Microsoft Store.</div>
+    <div class="tarjeta"><b>🖱️ Cursores</b>Los 17 cursores de Windows en pixel art, o con tus propios .cur y .ani.</div>
+    <div class="tarjeta"><b>📁 Carpetas</b>Documentos, Descargas, Imágenes… y Este equipo, la Papelera, Red y Panel de control.</div>
+    <div class="tarjeta"><b>📄 Tipos de archivo</b>Un icono nuevo para todos tus .pdf, .txt, .zip o la extensión que quieras.</div>
+    <div class="tarjeta"><b>🎨 7 paletas</b>Bosque, Lago, Mazmorra, Atardecer, Neón, Grises y colores originales, de 16 a 48 píxeles.</div>
+    <div class="tarjeta"><b>↩️ Sin miedo</b>Se guarda una copia de cada original. Restaura una cosa o todo con un botón.</div>
+  </div>
+</section>
+
+<section class="ancho">
+  <h2>Así se ve</h2>
+  <div class="galeria">
+    <figure><img src="img/apps-bosque.png" alt="Página Apps con la paleta Bosque" loading="lazy"><figcaption>Apps: paleta Bosque</figcaption></figure>
+    <figure><img src="img/apps-neon.png" alt="Página Apps con la paleta Neón" loading="lazy"><figcaption>Apps: paleta Neón</figcaption></figure>
+    <figure><img src="img/cursores.png" alt="Página Cursores" loading="lazy"><figcaption>Cursores</figcaption></figure>
+    <figure><img src="img/carpetas.png" alt="Página Carpetas y sistema" loading="lazy"><figcaption>Carpetas y sistema</figcaption></figure>
+  </div>
+</section>
+
+<section class="ancho" style="max-width:760px">
+  <h2>Empieza en 3 pasos</h2>
+  <div class="paso"><span class="num">1</span><div>Descarga <b>Personalizador.exe</b> desde <a href="https://github.com/jArt352/personalizador/releases/latest">la última versión</a>.</div></div>
+  <div class="paso"><span class="num">2</span><div>Ábrelo. Si aparece SmartScreen, pulsa <i>Más información → Ejecutar de todas formas</i>: el programa aún no está firmado, pero su código es abierto.</div></div>
+  <div class="paso"><span class="num">3</span><div>Elige qué cambiar, una paleta, y pulsa <b>Aplicar</b>. ¿Te arrepentiste? <b>Cambios → Restaurar</b>.</div></div>
+</section>
+
+<footer class="ancho">
+  <p>¿Te alegró el escritorio? Invítame un café:</p>
+  <a href="https://www.paypal.me/jartdraw" aria-label="Donar con PayPal"><img src="img/donar.png" alt="Donar" width="276" height="90"></a>
+  <p>Hecho con 💚 y Rust por <a href="https://github.com/jArt352">jArt352</a> · <a href="https://github.com/jArt352/personalizador/blob/main/LICENSE">Licencia MIT</a><br>
+  Windows es una marca de Microsoft. Este proyecto no está afiliado a Microsoft.</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,6 @@
+/target
+/bin
+*.exe
+*.pdb
+.DS_Store
+Thumbs.db

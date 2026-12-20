@@ -1,0 +1,11 @@
+name: Idea
+description: Propón algo nuevo para personalizar o mejorar
+labels: ["idea"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Tu idea
+      description: Qué te gustaría poder hacer y por qué.
+    validations:
+      required: true
