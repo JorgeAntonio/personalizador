@@ -109,6 +109,14 @@ fn main() {
                 let _ = pixel::recortar(&o).save(d.join(format!("muestra-{n}-original.png")));
             }
         }
+        // La misma carpeta en todas las paletas (para la animación del README).
+        if let Some(o) = win::icono_shell(&docs, 256) {
+            let o = pixel::recortar(&o);
+            for (i, _) in pals.iter().enumerate() {
+                let px = pixel::pixelar(&o, &pixel::OpcionesPixel { paleta: i, cuadricula: 32, contorno: true }, &pals);
+                let _ = pixel::escalar_nitido(&px, 256).save(d.join(format!("paleta-{i}.png")));
+            }
+        }
         if let Some((o, _)) = win::imagen_cursor("", "Arrow", 64) {
             let px = pixel::pixelar(
                 &o,

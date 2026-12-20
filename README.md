@@ -35,6 +35,8 @@
 
 <div align="center">
 <img src="docs/img/antes-despues.png" alt="Antes y después: iconos de Windows convertidos a pixel art" width="100%">
+<br><br>
+<img src="docs/img/paletas.gif" alt="La misma carpeta en las 7 paletas" width="420">
 </div>
 
 ## 📸 Capturas
