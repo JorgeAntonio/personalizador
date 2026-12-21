@@ -14,7 +14,7 @@
 [Descargar](https://github.com/jArt352/personalizador/releases/latest) ·
 [Página del proyecto](https://jart352.github.io/personalizador/) ·
 [Reportar un problema](https://github.com/jArt352/personalizador/issues/new/choose) ·
-[English](#english)
+[English](README.en.md)
 
 </div>
 
@@ -181,31 +181,4 @@ Una ⭐ en el repositorio también ayuda a que más gente lo encuentre.
 
 ## English
 
-**Personalizador** turns your Windows icons, cursors and folders into **pixel art**, or uses your own images, and **everything can be undone**.
-
-- **Apps everywhere:** one click changes an app's icon on the desktop, Start menu and taskbar, including Microsoft Store apps.
-- **Cursors:** all 17 Windows cursors, pixelated or from your own `.cur`/`.ani` files.
-- **Folders & system icons:** Desktop, Documents, Downloads…, This PC, Recycle Bin, Network, Control Panel.
-- **File types:** change the icon for every `.pdf`, `.txt`, `.zip`, and so on.
-- **Draw your own icon:** a pixel-art canvas with pencil, eraser, fill, color picker, mirror and undo. Start blank or touch up the original icon.
-- **7 palettes**, 16–48 px grid, optional outline, batch mode for all apps or **desktop only**.
-- **Safe:** originals are backed up before any change. Restore one item or everything. No system files are touched and nothing is sent online.
-
-**Download:** [latest release](https://github.com/jArt352/personalizador/releases/latest) → run `Personalizador.exe` (no install). The app follows your Windows language and switches between English and Spanish with the **ES / EN** buttons at the top right.
-
-<table>
-<tr>
-<td><img src="docs/img/apps-neon-en.png" alt="Apps page in English with the Neon palette"></td>
-<td><img src="docs/img/dibujar-en.png" alt="Drawing canvas in English"></td>
-</tr>
-<tr>
-<td align="center"><b>Apps</b>: Neon palette</td>
-<td align="center"><b>Draw</b>: your own icon, pixel by pixel</td>
-</tr>
-</table>
-
-**Is it safe to change my apps' icons?** Yes. Personalizador doesn't modify the programs, only the shortcut's icon, and it keeps a backup. When an app updates it may recreate its shortcut with the default icon; just apply yours again.
-
-If you like it, you can support the project:
-
-<a href="https://www.paypal.me/jartdraw"><img src="docs/img/donate.png" alt="Donate with PayPal" height="60"></a>
+Read the [full English documentation](README.en.md).
