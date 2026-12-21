@@ -17,6 +17,8 @@ fn letra(c: char) -> [&'static str; 5] {
         'N' => ["X..X", "XX.X", "X.XX", "X..X", "X..X"],
         'A' => [".XX.", "X..X", "XXXX", "X..X", "X..X"],
         'R' => ["XXX.", "X..X", "XXX.", "X.X.", "X..X"],
+        'T' => ["XXXX", ".XX.", ".XX.", ".XX.", ".XX."],
+        'E' => ["XXXX", "X...", "XXX.", "X...", "XXXX"],
         _ => ["....", "....", "....", "....", "...."],
     }
 }
@@ -25,9 +27,19 @@ fn c(hex: u32) -> Rgba<u8> {
     Rgba([(hex >> 16) as u8, (hex >> 8) as u8, hex as u8, 255])
 }
 
+/// Texto del botón en el idioma de la interfaz.
+pub fn texto() -> &'static str {
+    crate::idioma::t("DONAR", "DONATE")
+}
+
 /// El botón a tamaño real (se muestra ampliado sin suavizar). `encima`: con el ratón encima.
 pub fn sprite(encima: bool) -> RgbaImage {
-    let (w, h) = (46u32, 15u32);
+    sprite_con(encima, texto())
+}
+
+/// El botón con el texto indicado (letras disponibles: D O N A R T E).
+pub fn sprite_con(encima: bool, texto: &str) -> RgbaImage {
+    let (w, h) = (17 + 5 * texto.chars().count() as u32 + 4, 15u32);
     let mut img = RgbaImage::new(w, h);
     let borde = c(0x0B252B);
     let (claro, medio, oscuro) = if encima {
@@ -101,9 +113,9 @@ pub fn sprite(encima: bool) -> RgbaImage {
         }
     }
 
-    // texto «DONAR» con sombra
+    // texto con sombra
     let (tx, ty) = (17u32, 5u32);
-    for (k, ch) in "DONAR".chars().enumerate() {
+    for (k, ch) in texto.chars().enumerate() {
         let l = letra(ch);
         for (j, fila) in l.iter().enumerate() {
             for (i, b) in fila.chars().enumerate() {
@@ -143,7 +155,11 @@ pub fn moneda() -> RgbaImage {
 
 pub fn abrir() -> Result<(), String> {
     if ENLACE.is_empty() {
-        return Err("Todavía no hay enlace de donación.".into());
+        return Err(crate::idioma::t(
+            "Todavía no hay enlace de donación.",
+            "There's no donation link yet.",
+        )
+        .into());
     }
     crate::win::abrir_enlace(ENLACE)
 }

@@ -1,6 +1,7 @@
 //! Qué se puede personalizar: accesos, cursores, carpetas, iconos del sistema y tipos de archivo.
 
 use crate::historial::{leer_clases, leer_texto};
+use crate::idioma::t;
 use crate::win::{self, InfoAcceso};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -20,11 +21,11 @@ pub enum Lugar {
 impl Lugar {
     pub fn nombre(&self) -> &'static str {
         match self {
-            Lugar::Escritorio => "Escritorio",
-            Lugar::EscritorioPublico => "Escritorio (todos)",
-            Lugar::Inicio => "Inicio",
-            Lugar::InicioTodos => "Inicio (todos)",
-            Lugar::Barra => "Barra de tareas",
+            Lugar::Escritorio => t("Escritorio", "Desktop"),
+            Lugar::EscritorioPublico => t("Escritorio (todos)", "Desktop (all users)"),
+            Lugar::Inicio => t("Inicio", "Start"),
+            Lugar::InicioTodos => t("Inicio (todos)", "Start (all users)"),
+            Lugar::Barra => t("Barra de tareas", "Taskbar"),
         }
     }
     /// Los de "todos los usuarios" necesitan permisos de administrador.
@@ -186,94 +187,119 @@ pub fn buscar_apps() -> Vec<GrupoApp> {
 pub struct Rol {
     pub id: &'static str,
     pub nombre: &'static str,
+    pub en: &'static str,
     /// Punto activo por defecto para imágenes propias (fracción del lado).
     pub punto: (f32, f32),
+}
+
+impl Rol {
+    /// Nombre en el idioma de la interfaz.
+    pub fn titulo(&self) -> &'static str {
+        t(self.nombre, self.en)
+    }
 }
 
 pub const ROLES: &[Rol] = &[
     Rol {
         id: "Arrow",
         nombre: "Selección normal",
+        en: "Normal select",
         punto: (0.0, 0.0),
     },
     Rol {
         id: "Help",
         nombre: "Selección de ayuda",
+        en: "Help select",
         punto: (0.0, 0.0),
     },
     Rol {
         id: "AppStarting",
         nombre: "Trabajando en segundo plano",
+        en: "Working in background",
         punto: (0.0, 0.0),
     },
     Rol {
         id: "Wait",
         nombre: "Ocupado",
+        en: "Busy",
         punto: (0.5, 0.5),
     },
     Rol {
         id: "Crosshair",
         nombre: "Selección de precisión",
+        en: "Precision select",
         punto: (0.5, 0.5),
     },
     Rol {
         id: "IBeam",
         nombre: "Selección de texto",
+        en: "Text select",
         punto: (0.5, 0.5),
     },
     Rol {
         id: "NWPen",
         nombre: "Escritura a mano",
+        en: "Handwriting",
         punto: (0.0, 0.0),
     },
     Rol {
         id: "No",
         nombre: "No disponible",
+        en: "Unavailable",
         punto: (0.5, 0.5),
     },
     Rol {
         id: "SizeNS",
         nombre: "Cambiar tamaño vertical",
+        en: "Vertical resize",
         punto: (0.5, 0.5),
     },
     Rol {
         id: "SizeWE",
         nombre: "Cambiar tamaño horizontal",
+        en: "Horizontal resize",
         punto: (0.5, 0.5),
     },
     Rol {
         id: "SizeNWSE",
         nombre: "Diagonal 1",
+        en: "Diagonal resize 1",
         punto: (0.5, 0.5),
     },
     Rol {
         id: "SizeNESW",
         nombre: "Diagonal 2",
+        en: "Diagonal resize 2",
         punto: (0.5, 0.5),
     },
     Rol {
         id: "SizeAll",
         nombre: "Mover",
+        en: "Move",
         punto: (0.5, 0.5),
     },
     Rol {
         id: "UpArrow",
         nombre: "Selección alternativa",
+        en: "Alternate select",
         punto: (0.5, 0.0),
     },
     Rol {
         id: "Hand",
         nombre: "Selección de vínculo",
+        en: "Link select",
         punto: (0.3, 0.0),
     },
     Rol {
         id: "Pin",
         nombre: "Selección de ubicación",
+        en: "Location select",
         punto: (0.0, 0.0),
     },
     Rol {
         id: "Person",
         nombre: "Selección de persona",
+        en: "Person select",
         punto: (0.0, 0.0),
     },
 ];
@@ -288,6 +314,7 @@ pub fn cursor_actual(rol: &str) -> String {
 
 pub struct CarpetaUsuario {
     pub nombre: &'static str,
+    pub en: &'static str,
     pub id: windows::core::GUID,
 }
 
@@ -295,82 +322,105 @@ pub fn carpetas_usuario() -> Vec<(String, PathBuf)> {
     let lista = [
         CarpetaUsuario {
             nombre: "Escritorio",
+            en: "Desktop",
             id: FOLDERID_Desktop,
         },
         CarpetaUsuario {
             nombre: "Documentos",
+            en: "Documents",
             id: FOLDERID_Documents,
         },
         CarpetaUsuario {
             nombre: "Descargas",
+            en: "Downloads",
             id: FOLDERID_Downloads,
         },
         CarpetaUsuario {
             nombre: "Imágenes",
+            en: "Pictures",
             id: FOLDERID_Pictures,
         },
         CarpetaUsuario {
             nombre: "Música",
+            en: "Music",
             id: FOLDERID_Music,
         },
         CarpetaUsuario {
             nombre: "Vídeos",
+            en: "Videos",
             id: FOLDERID_Videos,
         },
         CarpetaUsuario {
             nombre: "Favoritos",
+            en: "Favorites",
             id: FOLDERID_Favorites,
         },
         CarpetaUsuario {
             nombre: "Juegos guardados",
+            en: "Saved Games",
             id: FOLDERID_SavedGames,
         },
         CarpetaUsuario {
             nombre: "Carpeta personal",
+            en: "Home folder",
             id: FOLDERID_Profile,
         },
     ];
     lista
         .iter()
-        .filter_map(|c| win::carpeta_conocida(&c.id).map(|p| (c.nombre.to_string(), p)))
+        .filter_map(|c| win::carpeta_conocida(&c.id).map(|p| (t(c.nombre, c.en).to_string(), p)))
         .collect()
 }
 
 pub struct IconoSistema {
     pub nombre: &'static str,
+    pub en: &'static str,
     pub clsid: &'static str,
     /// "" = valor predeterminado; "full"/"empty" para la Papelera.
     pub valor: &'static str,
 }
 
+impl IconoSistema {
+    /// Nombre en el idioma de la interfaz.
+    pub fn titulo(&self) -> &'static str {
+        t(self.nombre, self.en)
+    }
+}
+
 pub const SISTEMA: &[IconoSistema] = &[
     IconoSistema {
         nombre: "Este equipo",
+        en: "This PC",
         clsid: "{20D04FE0-3AEA-1069-A2D8-08002B30309D}",
         valor: "",
     },
     IconoSistema {
         nombre: "Carpeta del usuario",
+        en: "User folder",
         clsid: "{59031A47-3F72-44A7-89C5-5595FE6B30EE}",
         valor: "",
     },
     IconoSistema {
         nombre: "Red",
+        en: "Network",
         clsid: "{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}",
         valor: "",
     },
     IconoSistema {
         nombre: "Papelera vacía",
+        en: "Recycle Bin (empty)",
         clsid: "{645FF040-5081-101B-9F08-00AA002F954E}",
         valor: "empty",
     },
     IconoSistema {
         nombre: "Papelera llena",
+        en: "Recycle Bin (full)",
         clsid: "{645FF040-5081-101B-9F08-00AA002F954E}",
         valor: "full",
     },
     IconoSistema {
         nombre: "Panel de control",
+        en: "Control Panel",
         clsid: "{5399E694-6CE5-4D6C-8FCE-1D8870FDCBA0}",
         valor: "",
     },

@@ -217,7 +217,7 @@ pub fn crear_accesos_tienda(
     if escritorio && !g.tiene_lugar(catalogo::Lugar::Escritorio) {
         if let Some(d) = win::carpeta_conocida(&FOLDERID_Desktop) {
             destinos.push((
-                "Escritorio",
+                crate::idioma::t("Escritorio", "Desktop"),
                 d.join(format!("{}.lnk", nombre_archivo(&g.nombre))),
             ));
         }
@@ -225,7 +225,7 @@ pub fn crear_accesos_tienda(
     if inicio && !g.tiene_lugar(catalogo::Lugar::Inicio) {
         if let Some(d) = win::carpeta_conocida(&FOLDERID_Programs) {
             destinos.push((
-                "Inicio",
+                crate::idioma::t("Inicio", "Start"),
                 d.join("Personalizador")
                     .join(format!("{}.lnk", nombre_archivo(&g.nombre))),
             ));
@@ -235,7 +235,11 @@ pub fn crear_accesos_tienda(
         if ruta.exists() {
             out.push((
                 lugar.to_string(),
-                Err(format!("Ya existe {}", ruta.display())),
+                Err(crate::tr!(
+                    "Ya existe {}",
+                    "{} already exists",
+                    ruta.display()
+                )),
             ));
             continue;
         }
@@ -249,7 +253,12 @@ pub fn crear_accesos_tienda(
                     h,
                     &id_acceso(&ruta),
                     "Apps",
-                    &format!("{} ({lugar}, acceso nuevo)", g.nombre),
+                    &crate::tr!(
+                        "{} ({}, acceso nuevo)",
+                        "{} ({}, new shortcut)",
+                        g.nombre,
+                        lugar
+                    ),
                     || vec![hist::capturar_archivo(&r2)],
                     vec![ico_s.clone()],
                     || None,
@@ -486,7 +495,7 @@ pub fn aplicar_sistema(
         h,
         &id_sistema(s.clsid, valor),
         "Sistema",
-        s.nombre,
+        s.titulo(),
         || {
             let mut v = vec![hist::capturar_registro(&clave, valor)];
             if papelera {
@@ -547,7 +556,7 @@ pub fn aplicar_tipo(
         h,
         &id_tipo(ext),
         "Tipos de archivo",
-        &format!("Archivos {ext}"),
+        &crate::tr!("Archivos {}", "{} files", ext),
         || vec![hist::capturar_registro(&clave, "")],
         vec![ico.to_string_lossy().to_string()],
         || win::icono_shell(&muestra(ext).to_string_lossy(), 256),

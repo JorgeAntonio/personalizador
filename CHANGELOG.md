@@ -1,5 +1,11 @@
 # Historial de versiones
 
+## 1.1.0 — 2026-12-21
+
+- **Dibujar:** nuevo lienzo pixel art para crear tu propio icono o cursor, con lápiz, borrador, relleno, gotero, espejo, deshacer y rehacer (Ctrl+Z / Ctrl+Y). Puede partir del icono original.
+- **Inglés:** la app sigue el idioma de Windows y se cambia con los botones ES / EN. El botón de donar dice DONATE en inglés.
+- `--idioma es|en` para abrirla en un idioma solo esa vez.
+
 ## 1.0.0 — 2026-12-20
 
 Primera versión pública.

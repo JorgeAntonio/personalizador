@@ -29,8 +29,10 @@
 | 📁 **Carpetas y sistema** | Escritorio, Documentos, Descargas, Imágenes… y también Este equipo, la Papelera (vacía y llena), Red y Panel de control. |
 | 📄 **Tipos de archivo** | El icono de todos tus `.pdf`, `.txt`, `.zip`, `.mp3`… o de cualquier extensión que agregues. |
 | 🎨 **7 paletas** | Bosque, Lago, Mazmorra, Atardecer, Neón, Grises y Colores originales. Tamaño de píxel de 16 a 48 y contorno opcional. |
+| ✏️ **Dibuja tu icono** | Un lienzo pixel art con lápiz, borrador, relleno, gotero, espejo y deshacer. Empieza en blanco o retoca el icono original. |
 | 🖼️ **Tu propia imagen** | Usa cualquier PNG, JPG, ICO, GIF o WebP, tal cual o pixelado. |
 | ⚡ **En lote** | Pasa a pixel art todas tus apps de un clic, o **solo las del escritorio**. |
+| 🌐 **Español e inglés** | Sigue el idioma de tu Windows; cámbialo arriba a la derecha con **ES / EN**. |
 | ↩️ **Todo se puede deshacer** | Antes de tocar algo se guarda el original. Puedes restaurar una cosa, un grupo o todo a la vez desde **Cambios**. |
 
 <div align="center">
@@ -49,6 +51,14 @@
 <tr>
 <td align="center"><b>Apps</b>: paleta Bosque</td>
 <td align="center"><b>Apps</b>: paleta Neón</td>
+</tr>
+<tr>
+<td><img src="docs/img/dibujar.png" alt="Lienzo para dibujar un icono en pixel art"></td>
+<td><img src="docs/img/tipos.png" alt="Página Tipos de archivo"></td>
+</tr>
+<tr>
+<td align="center"><b>Dibujar</b>: tu propio icono píxel a píxel</td>
+<td align="center"><b>Tipos de archivo</b></td>
 </tr>
 <tr>
 <td><img src="docs/img/cursores.png" alt="Página Cursores"></td>
@@ -81,6 +91,7 @@
 - **Sin internet.** No envía datos ni busca actualizaciones. El único enlace es el botón *Donar*.
 - **Una sola ventana.** Si la abres dos veces, se trae al frente la que ya estaba, para que dos ventanas no se pisen el historial.
 - **Autoprueba incluida:** `Personalizador.exe --prueba` hace 48 comprobaciones de aplicar y restaurar con copias temporales.
+- **No toca los programas.** Las apps siguen funcionando igual: solo cambia el icono que muestra Windows.
 
 Los datos se guardan en `%LOCALAPPDATA%\Personalizador`: `historial.json`, los iconos creados y las copias de seguridad.
 
@@ -96,6 +107,14 @@ Windows guarda los iconos en caché. Ve a **Cambios → Reiniciar Explorador**. 
 <summary><b>¿Por qué no puedo cambiar el icono de una app de Microsoft Store?</b></summary>
 
 Windows toma ese icono del paquete protegido de la app. El Personalizador crea en su lugar un **acceso propio con tu icono** en el escritorio y en Inicio. Desde ahí puedes anclarlo a la barra.
+</details>
+
+<details>
+<summary><b>¿Es seguro cambiar los iconos de mis apps?</b></summary>
+
+Sí. El Personalizador no modifica los programas: solo cambia el **icono del acceso directo** (`.lnk`) y guarda una copia del original. La app abre y funciona igual que antes.
+
+Lo único a tener en cuenta: cuando una app **se actualiza**, a veces vuelve a crear su acceso y recupera su icono de siempre. Si pasa, aplica el icono otra vez. Algunas apps de Microsoft Store no dejan cambiar su icono; para ellas el Personalizador crea un acceso propio.
 </details>
 
 <details>
@@ -127,15 +146,17 @@ cargo build --release
 | `--restaurar-todo` | Deshace todos los cambios guardados. |
 | `--capturas <carpeta>` | Recorre las páginas y guarda capturas, sin mostrar rutas de tu equipo. |
 | `--exportar-arte <carpeta>` | Guarda el icono de la app, el botón Donar y muestras en pixel art. |
+| `--idioma es\|en` | Abre la app en ese idioma solo esta vez. |
 
-**Estructura:** `pixel.rs` (pixelado, paletas, `.ico` y `.cur`), `win.rs` (Shell, COM y GDI), `historial.rs` (copias y restauración), `acciones.rs` (aplicar cada cosa), `catalogo.rs` (qué se puede personalizar), `app.rs` (interfaz con egui).
+**Estructura:** `pixel.rs` (pixelado, paletas, `.ico` y `.cur`), `win.rs` (Shell, COM y GDI), `historial.rs` (copias y restauración), `acciones.rs` (aplicar cada cosa), `catalogo.rs` (qué se puede personalizar), `lienzo.rs` (el pincel), `idioma.rs` (español e inglés), `app.rs` (interfaz con egui).
 
 ## 🗺️ Próximamente
 
 - [ ] Temas: guardar y compartir un conjunto completo (iconos, cursores y carpetas)
 - [ ] Más paletas y editor de paletas
 - [ ] Vista previa del cursor en movimiento (`.ani`)
-- [ ] Traducción completa al inglés
+- [x] Traducción completa al inglés
+- [x] Pincel para dibujar iconos en pixel art
 - [ ] Ejecutable firmado y en `winget`
 
 ¿Ideas? [Abre una propuesta](https://github.com/jArt352/personalizador/issues/new/choose).
@@ -166,7 +187,25 @@ Una ⭐ en el repositorio también ayuda a que más gente lo encuentre.
 - **Cursors:** all 17 Windows cursors, pixelated or from your own `.cur`/`.ani` files.
 - **Folders & system icons:** Desktop, Documents, Downloads…, This PC, Recycle Bin, Network, Control Panel.
 - **File types:** change the icon for every `.pdf`, `.txt`, `.zip`, and so on.
+- **Draw your own icon:** a pixel-art canvas with pencil, eraser, fill, color picker, mirror and undo. Start blank or touch up the original icon.
 - **7 palettes**, 16–48 px grid, optional outline, batch mode for all apps or **desktop only**.
 - **Safe:** originals are backed up before any change. Restore one item or everything. No system files are touched and nothing is sent online.
 
-**Download:** [latest release](https://github.com/jArt352/personalizador/releases/latest) → run `Personalizador.exe` (no install). The UI is currently in Spanish; an English translation is on the roadmap. Contributions are welcome!
+**Download:** [latest release](https://github.com/jArt352/personalizador/releases/latest) → run `Personalizador.exe` (no install). The app follows your Windows language and switches between English and Spanish with the **ES / EN** buttons at the top right.
+
+<table>
+<tr>
+<td><img src="docs/img/apps-neon-en.png" alt="Apps page in English with the Neon palette"></td>
+<td><img src="docs/img/dibujar-en.png" alt="Drawing canvas in English"></td>
+</tr>
+<tr>
+<td align="center"><b>Apps</b>: Neon palette</td>
+<td align="center"><b>Draw</b>: your own icon, pixel by pixel</td>
+</tr>
+</table>
+
+**Is it safe to change my apps' icons?** Yes. Personalizador doesn't modify the programs, only the shortcut's icon, and it keeps a backup. When an app updates it may recreate its shortcut with the default icon; just apply yours again.
+
+If you like it, you can support the project:
+
+<a href="https://www.paypal.me/jartdraw"><img src="docs/img/donate.png" alt="Donate with PayPal" height="60"></a>

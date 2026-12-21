@@ -5,6 +5,8 @@ mod app;
 mod catalogo;
 mod donar;
 mod historial;
+mod idioma;
+mod lienzo;
 mod pixel;
 mod prueba;
 mod win;
@@ -51,6 +53,13 @@ fn luna() -> image::RgbaImage {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     win::iniciar_com();
+    idioma::iniciar();
+    // `--idioma es|en` fuerza el idioma solo para esta vez (capturas, pruebas).
+    if let Some(i) = args.iter().position(|a| a == "--idioma") {
+        if let Some(v) = args.get(i + 1) {
+            idioma::forzar(v.eq_ignore_ascii_case("en"));
+        }
+    }
 
     if args.iter().any(|a| a == "--prueba") {
         consola();
@@ -66,20 +75,18 @@ fn main() {
         // Guarda el botón «Donar» y el icono de la app como imágenes (para revisarlos o empaquetarlos).
         let d = std::path::PathBuf::from(args.get(i + 1).cloned().unwrap_or_else(|| ".".into()));
         let _ = std::fs::create_dir_all(&d);
-        let _ = image::imageops::resize(
-            &donar::sprite(false),
-            46 * 6,
-            15 * 6,
-            image::imageops::FilterType::Nearest,
-        )
-        .save(d.join("donar.png"));
-        let _ = image::imageops::resize(
-            &donar::sprite(true),
-            46 * 6,
-            15 * 6,
-            image::imageops::FilterType::Nearest,
-        )
-        .save(d.join("donar-encima.png"));
+        for (texto, nombre) in [("DONAR", "donar"), ("DONATE", "donate")] {
+            for (encima, sufijo) in [(false, ""), (true, "-encima")] {
+                let b = donar::sprite_con(encima, texto);
+                let _ = image::imageops::resize(
+                    &b,
+                    b.width() * 6,
+                    b.height() * 6,
+                    image::imageops::FilterType::Nearest,
+                )
+                .save(d.join(format!("{nombre}{sufijo}.png")));
+            }
+        }
         let _ = pixel::escribir_ico(&d.join("personalizador.ico"), &luna(), true);
         // Muestras para la portada: iconos genéricos de Windows en distintas paletas.
         let pals = pixel::paletas();
@@ -113,7 +120,15 @@ fn main() {
         if let Some(o) = win::icono_shell(&docs, 256) {
             let o = pixel::recortar(&o);
             for (i, _) in pals.iter().enumerate() {
-                let px = pixel::pixelar(&o, &pixel::OpcionesPixel { paleta: i, cuadricula: 32, contorno: true }, &pals);
+                let px = pixel::pixelar(
+                    &o,
+                    &pixel::OpcionesPixel {
+                        paleta: i,
+                        cuadricula: 32,
+                        contorno: true,
+                    },
+                    &pals,
+                );
                 let _ = pixel::escalar_nitido(&px, 256).save(d.join(format!("paleta-{i}.png")));
             }
         }

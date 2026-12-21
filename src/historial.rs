@@ -283,7 +283,10 @@ fn devolver(o: &Original) -> Result<(), String> {
                 let _ = win::poner_atributos(p, 0x80);
             }
             if *existia {
-                let r = respaldo.as_ref().ok_or("falta la copia de seguridad")?;
+                let r = respaldo.as_ref().ok_or(crate::idioma::t(
+                    "falta la copia de seguridad",
+                    "the backup is missing",
+                ))?;
                 std::fs::copy(r, p).map_err(|e| format!("{ruta}: {e}"))?;
                 let _ = win::poner_atributos(p, *atributos);
             } else if p.exists() {

@@ -20,6 +20,23 @@ fn hex(lista: &str) -> Vec<[u8; 3]> {
         .collect()
 }
 
+impl Paleta {
+    /// Nombre en el idioma de la interfaz.
+    pub fn titulo(&self) -> &'static str {
+        let en = match self.nombre {
+            "Bosque" => "Forest",
+            "Lago" => "Lake",
+            "Mazmorra" => "Dungeon",
+            "Atardecer" => "Sunset",
+            "Neón" => "Neon",
+            "Grises" => "Grayscale",
+            "Colores originales" => "Original colors",
+            otro => otro,
+        };
+        crate::idioma::t(self.nombre, en)
+    }
+}
+
 pub fn paletas() -> Vec<Paleta> {
     vec![
         Paleta { nombre: "Bosque", colores: hex("091626 173846 0b5e63 0f9d8a 1bc5a0 93efbf 2f6b3a 4e9a48 8cc152 ddf59a 593447 8a5a3b ff6b3d ffb347 fff4c8 4b3a78 9285c6 6bbcdb eefaff") },
@@ -272,7 +289,11 @@ pub fn escribir_cur(
 
 /// Abre una imagen del disco (png, jpg, bmp, ico, gif, webp).
 pub fn abrir_imagen(ruta: &Path) -> Result<RgbaImage, String> {
-    image::open(ruta)
-        .map(|i| i.to_rgba8())
-        .map_err(|e| format!("No se pudo abrir la imagen: {e}"))
+    image::open(ruta).map(|i| i.to_rgba8()).map_err(|e| {
+        crate::tr!(
+            "No se pudo abrir la imagen: {}",
+            "Couldn't open the image: {}",
+            e
+        )
+    })
 }

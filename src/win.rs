@@ -88,7 +88,11 @@ pub fn poner_icono_acceso(ruta: &Path, icono: Option<(&str, i32)>) -> Result<(),
         }
         pf.Save(PCWSTR::null(), true).map_err(|e| {
             if e.code().0 as u32 == 0x8007_0005 {
-                "Windows no deja cambiarlo sin permisos de administrador.".to_string()
+                crate::idioma::t(
+                    "Windows no deja cambiarlo sin permisos de administrador.",
+                    "Windows needs administrator rights to change this.",
+                )
+                .to_string()
             } else {
                 e.message()
             }
@@ -528,13 +532,17 @@ pub fn abrir_como_administrador() -> bool {
 /// Abre una dirección web en el navegador predeterminado.
 pub fn abrir_enlace(url: &str) -> Result<(), String> {
     if !url.starts_with("https://") {
-        return Err("Enlace no válido.".into());
+        return Err(crate::idioma::t("Enlace no válido.", "Invalid link.").into());
     }
     let r = unsafe { ShellExecuteW(None, &h("open"), &h(url), None, None, SW_SHOWNORMAL) };
     if r.0 as usize > 32 {
         Ok(())
     } else {
-        Err("No se pudo abrir el navegador.".into())
+        Err(crate::idioma::t(
+            "No se pudo abrir el navegador.",
+            "Couldn't open the browser.",
+        )
+        .into())
     }
 }
 

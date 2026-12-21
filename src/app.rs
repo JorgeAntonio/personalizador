@@ -4,7 +4,10 @@ use crate::acciones::{self as acc, FuenteCursor};
 use crate::catalogo::{self, GrupoApp, Lugar, ROLES, SISTEMA};
 use crate::donar;
 use crate::historial::{self as hist, Historial};
+use crate::idioma::{self, t};
+use crate::lienzo::Lienzo;
 use crate::pixel::{self, OpcionesPixel, Paleta};
+use crate::tr;
 use crate::win;
 use eframe::egui::{self, Color32, RichText, TextureHandle, TextureOptions};
 use egui::load::SizedTexture;
@@ -123,6 +126,7 @@ fn miniatura(ui: &mut egui::Ui, t: Option<TextureHandle>, lado: f32) {
 enum Fuente {
     Original,
     Imagen,
+    Dibujo,
 }
 
 struct Editor {
@@ -140,6 +144,8 @@ struct Editor {
     sucio: bool,
     /// Los cursores no se recortan: moveríamos su punto activo.
     es_cursor: bool,
+    /// Dibujo propio hecho con el pincel.
+    lienzo: Lienzo,
 }
 
 impl Editor {
@@ -157,6 +163,7 @@ impl Editor {
             tex_r: None,
             sucio: true,
             es_cursor: false,
+            lienzo: Lienzo::new(32),
         }
     }
 
@@ -190,7 +197,7 @@ impl Editor {
     }
 
     fn nitido(&self) -> bool {
-        self.fuente == Fuente::Original || self.pixelar_propia
+        self.fuente != Fuente::Imagen || self.pixelar_propia
     }
 
     fn recalcular(&mut self, ctx: &egui::Context, pals: &[Paleta]) {
@@ -210,6 +217,7 @@ impl Editor {
                     pixel::ajustar_cuadrado(i, 256)
                 }
             }),
+            Fuente::Dibujo => self.lienzo.tiene_dibujo().then(|| self.lienzo.img.clone()),
         };
         if self.archivo_cursor.is_some() {
             self.resultado = None;
@@ -229,11 +237,50 @@ impl Editor {
         });
     }
 
-    fn vistas(&self, ui: &mut egui::Ui, etiqueta_original: &str, extra: Option<&TextureHandle>) {
+    fn vistas(&mut self, ui: &mut egui::Ui, extra: Option<&TextureHandle>) {
+        if self.fuente == Fuente::Dibujo {
+            ui.horizontal_top(|ui| {
+                if self.lienzo.ui(ui, 288.0) {
+                    self.sucio = true;
+                }
+                ui.add_space(6.0);
+                ui.vertical(|ui| {
+                    ui.label(RichText::new("Original").strong());
+                    match &self.tex_o {
+                        Some(tx) => imagen(ui, tx, 64.0),
+                        None => {
+                            ui.label(RichText::new("—").weak());
+                        }
+                    }
+                    ui.add_space(10.0);
+                    ui.label(RichText::new(t("Así se verá", "Preview")).strong());
+                    match &self.tex_r {
+                        Some(tx) => {
+                            imagen(ui, tx, 64.0);
+                            ui.horizontal(|ui| {
+                                imagen(ui, tx, 32.0);
+                                imagen(ui, tx, 16.0);
+                            });
+                        }
+                        None => {
+                            ui.label(
+                                RichText::new(t(
+                                    "Dibuja algo en el lienzo",
+                                    "Draw something on the canvas",
+                                ))
+                                .small()
+                                .weak(),
+                            );
+                        }
+                    }
+                });
+            });
+            return;
+        }
         ui.horizontal(|ui| {
             for (titulo, t) in [
-                (etiqueta_original, self.tex_o.as_ref()),
-                ("Nuevo", self.tex_r.as_ref().or(extra)),
+                ("Original", self.tex_o.as_ref()),
+                (t("Nuevo", "New"), self.tex_r.as_ref().or(extra)),
             ] {
                 egui::Frame::group(ui.style()).show(ui, |ui| {
                     // Tamaño fijo: si no, el primer recuadro ocupa todo el ancho y esconde el segundo.
@@ -258,24 +305,30 @@ impl Editor {
     fn controles(&mut self, ui: &mut egui::Ui, pals: &[Paleta], cursor: bool) {
         let antes = (self.fuente, self.op, self.pixelar_propia);
         ui.horizontal(|ui| {
-            ui.radio_value(&mut self.fuente, Fuente::Original, "Pixel art del original");
+            ui.radio_value(
+                &mut self.fuente,
+                Fuente::Original,
+                t("Pixel art del original", "Pixel art from the original"),
+            );
+            ui.radio_value(&mut self.fuente, Fuente::Dibujo, t("Dibujar", "Draw"));
             ui.radio_value(
                 &mut self.fuente,
                 Fuente::Imagen,
                 if cursor {
-                    "Mi imagen o cursor"
+                    t("Mi imagen o cursor", "My image or cursor")
                 } else {
-                    "Mi imagen"
+                    t("Mi imagen", "My image")
                 },
             );
         });
         if self.fuente == Fuente::Imagen {
             ui.horizontal(|ui| {
-                if ui.button("Elegir archivo…").clicked() {
-                    let mut d = rfd::FileDialog::new().add_filter("Imágenes", IMAGENES);
+                if ui.button(t("Elegir archivo…", "Choose file…")).clicked() {
+                    let mut d =
+                        rfd::FileDialog::new().add_filter(t("Imágenes", "Images"), IMAGENES);
                     if cursor {
                         d = rfd::FileDialog::new().add_filter(
-                            "Imágenes y cursores",
+                            t("Imágenes y cursores", "Images and cursors"),
                             &[
                                 "png", "jpg", "jpeg", "bmp", "ico", "gif", "webp", "cur", "ani",
                             ],
@@ -311,31 +364,41 @@ impl Editor {
                     .or(self.propia.as_ref().map(|p| &p.0))
                     .and_then(|p| p.file_name())
                     .map(|n| n.to_string_lossy().to_string())
-                    .unwrap_or_else(|| "Ningún archivo".into());
+                    .unwrap_or_else(|| t("Ningún archivo", "No file").into());
                 ui.label(RichText::new(nombre).weak());
             });
             if self.archivo_cursor.is_none() {
-                ui.checkbox(&mut self.pixelar_propia, "Convertirla también a pixel art");
+                ui.checkbox(
+                    &mut self.pixelar_propia,
+                    t(
+                        "Convertirla también a pixel art",
+                        "Also turn it into pixel art",
+                    ),
+                );
             }
         }
-        if self.fuente == Fuente::Original || (self.pixelar_propia && self.archivo_cursor.is_none())
-        {
+        if self.fuente != Fuente::Imagen || (self.pixelar_propia && self.archivo_cursor.is_none()) {
             ui.horizontal(|ui| {
-                ui.label("Paleta");
+                ui.label(t("Paleta", "Palette"));
                 egui::ComboBox::from_id_salt(("paleta", cursor))
-                    .selected_text(pals.get(self.op.paleta).map(|p| p.nombre).unwrap_or(""))
+                    .selected_text(pals.get(self.op.paleta).map(|p| p.titulo()).unwrap_or(""))
                     .show_ui(ui, |ui| {
                         for (i, p) in pals.iter().enumerate() {
-                            ui.selectable_value(&mut self.op.paleta, i, p.nombre);
+                            ui.selectable_value(&mut self.op.paleta, i, p.titulo());
                         }
                     });
-                ui.label("Píxeles");
+                ui.label(t("Píxeles", "Pixels"));
                 for g in [16u32, 24, 32, 48] {
                     ui.selectable_value(&mut self.op.cuadricula, g, g.to_string());
                 }
-                ui.checkbox(&mut self.op.contorno, "Contorno");
+                if self.fuente != Fuente::Dibujo {
+                    ui.checkbox(&mut self.op.contorno, t("Contorno", "Outline"));
+                }
             });
-            if let Some(p) = pals.get(self.op.paleta) {
+            if let Some(p) = pals
+                .get(self.op.paleta)
+                .filter(|_| self.fuente != Fuente::Dibujo)
+            {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
                     for c in &p.colores {
@@ -346,6 +409,46 @@ impl Editor {
                     }
                 });
             }
+        }
+        if self.fuente == Fuente::Dibujo {
+            self.lienzo.redimensionar(self.op.cuadricula);
+            let colores = pals
+                .get(self.op.paleta)
+                .map(|p| p.colores.clone())
+                .unwrap_or_default();
+            if self.lienzo.herramientas(ui, &colores) {
+                self.sucio = true;
+            }
+            ui.horizontal(|ui| {
+                if ui
+                    .add_enabled(
+                        self.original.is_some(),
+                        egui::Button::new(t("Partir del original", "Start from the original")),
+                    )
+                    .on_hover_text(t(
+                        "Pasa el icono actual a pixel art en el lienzo para retocarlo",
+                        "Puts the current icon on the canvas as pixel art so you can touch it up",
+                    ))
+                    .clicked()
+                {
+                    if let Some(img) = self
+                        .original
+                        .as_ref()
+                        .map(|o| pixel::pixelar(o, &self.op, pals))
+                    {
+                        self.lienzo.cargar(img);
+                        self.sucio = true;
+                    }
+                }
+                ui.label(
+                    RichText::new(t(
+                        "Clic izquierdo dibuja · clic derecho borra",
+                        "Left click draws · right click erases",
+                    ))
+                    .small()
+                    .weak(),
+                );
+            });
         }
         if antes != (self.fuente, self.op, self.pixelar_propia) {
             self.sucio = true;
@@ -377,6 +480,7 @@ const ESCENAS: &[(&str, ())] = &[
     ("apps-bosque", ()),
     ("apps-neon", ()),
     ("apps-atardecer", ()),
+    ("dibujar", ()),
     ("cursores", ()),
     ("carpetas", ()),
     ("tipos", ()),
@@ -435,10 +539,10 @@ pub struct App {
     tex_moneda: Option<TextureHandle>,
 }
 
-const PUNTOS: &[(&str, (f32, f32))] = &[
-    ("Arriba a la izquierda", (0.0, 0.0)),
-    ("Arriba al centro", (0.5, 0.0)),
-    ("Centro", (0.5, 0.5)),
+const PUNTOS: &[(&str, &str, (f32, f32))] = &[
+    ("Arriba a la izquierda", "Top left", (0.0, 0.0)),
+    ("Arriba al centro", "Top center", (0.5, 0.0)),
+    ("Centro", "Center", (0.5, 0.5)),
 ];
 
 impl App {
@@ -599,6 +703,21 @@ impl App {
                 };
                 self.ed_app.sucio = true;
             }
+            "dibujar" => {
+                self.pagina = Pagina::Apps;
+                self.ed_app.fuente = Fuente::Dibujo;
+                self.ed_app.op.paleta = 0;
+                self.ed_app.lienzo.redimensionar(self.ed_app.op.cuadricula);
+                let lado = self.ed_app.lienzo.lado();
+                let luna = image::imageops::resize(
+                    &crate::luna(),
+                    lado,
+                    lado,
+                    image::imageops::FilterType::Nearest,
+                );
+                self.ed_app.lienzo.cargar(luna);
+                self.ed_app.sucio = true;
+            }
             "cursores" => {
                 self.pagina = Pagina::Cursores;
                 self.cur_sel = 0;
@@ -621,6 +740,17 @@ impl App {
         }
     }
 
+    /// Tras cambiar de idioma: renombra las carpetas conocidas y redibuja el botón Donar.
+    fn cambio_idioma(&mut self) {
+        let conocidas = catalogo::carpetas_usuario();
+        for (n, p) in self.carpetas.iter_mut() {
+            if let Some((n2, _)) = conocidas.iter().find(|(_, q)| q == p) {
+                *n = n2.clone();
+            }
+        }
+        self.tex_donar = None;
+    }
+
     /// Botón «Donar» en pixel art (se ilumina al pasar el ratón).
     fn boton_donar(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
@@ -633,33 +763,41 @@ impl App {
                 ]
             })
             .clone();
-        let tam = egui::vec2(46.0 * 3.0, 15.0 * 3.0);
+        let s = normal.size();
+        let tam = egui::vec2(s[0] as f32 * 3.0, s[1] as f32 * 3.0);
         let (rect, resp) = ui.allocate_exact_size(tam, egui::Sense::click());
         let resp = resp
             .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .on_hover_text("Donar con PayPal");
-        let (t, dy) = if resp.is_pointer_button_down_on() {
+            .on_hover_text(t("Donar con PayPal", "Donate with PayPal"));
+        let (tx, dy) = if resp.is_pointer_button_down_on() {
             (&encima, 3.0)
         } else if resp.hovered() {
             (&encima, -1.0)
         } else {
             (&normal, 0.0)
         };
-        egui::Image::new(t).paint_at(ui, rect.translate(egui::vec2(0.0, dy)));
+        egui::Image::new(tx).paint_at(ui, rect.translate(egui::vec2(0.0, dy)));
         if resp.clicked() {
             match donar::abrir() {
-                Ok(()) => self.ok("Gracias por tu apoyo ♥"),
+                Ok(()) => self.ok(t("Gracias por tu apoyo ♥", "Thanks for your support ♥")),
                 Err(e) => self.error(e),
             }
         }
     }
 
     fn boton_admin(&mut self, ui: &mut egui::Ui) {
-        if !self.admin && ui.button("Abrir como administrador").clicked() {
+        if !self.admin
+            && ui
+                .button(t("Abrir como administrador", "Run as administrator"))
+                .clicked()
+        {
             if win::abrir_como_administrador() {
                 std::process::exit(0);
             } else {
-                self.error("No se pudo abrir como administrador.");
+                self.error(t(
+                    "No se pudo abrir como administrador.",
+                    "Couldn't restart as administrator.",
+                ));
             }
         }
     }
@@ -674,17 +812,17 @@ impl App {
                 ui.horizontal(|ui| {
                     ui.add(
                         egui::TextEdit::singleline(&mut self.filtro)
-                            .hint_text("Buscar app…")
+                            .hint_text(t("Buscar app…", "Search apps…"))
                             .desired_width(200.0),
                     );
-                    if ui.button("Actualizar").clicked() {
+                    if ui.button(t("Actualizar", "Refresh")).clicked() {
                         self.apps = catalogo::buscar_apps();
                         self.mini.olvidar_prefijo("app|");
                         self.app_sel = None;
                     }
                 });
                 ui.label(
-                    RichText::new(format!("{} apps encontradas", self.apps.len()))
+                    RichText::new(tr!("{} apps encontradas", "{} apps found", self.apps.len()))
                         .small()
                         .weak(),
                 );
@@ -740,8 +878,8 @@ impl App {
             let Some(i) = self.app_sel.filter(|i| *i < self.apps.len()) else {
                 ui.add_space(40.0);
                 ui.vertical_centered(|ui| {
-                    ui.heading("Elige una app de la lista");
-                    ui.label("Su icono cambiará en el escritorio, el menú Inicio y la barra de tareas a la vez.");
+                    ui.heading(t("Elige una app de la lista", "Pick an app from the list"));
+                    ui.label(t("Su icono cambiará en el escritorio, el menú Inicio y la barra de tareas a la vez.", "Its icon will change on the desktop, the Start menu and the taskbar at once."));
                 });
                 self.lote_apps(ui);
                 return;
@@ -753,7 +891,7 @@ impl App {
 
             ui.heading(&g.nombre);
             if g.tienda.is_some() {
-                ui.label(RichText::new("App de Microsoft Store").small().color(ACENTO));
+                ui.label(RichText::new(t("App de Microsoft Store", "Microsoft Store app")).small().color(ACENTO));
             }
             for a in &g.accesos {
                 let mut t = RichText::new(format!("{}  —  {}", a.lugar.nombre(), self.ruta_visible(&a.ruta))).small().weak();
@@ -764,67 +902,69 @@ impl App {
             }
             if g.accesos.iter().any(|a| a.lugar.compartido()) && !self.admin {
                 ui.horizontal(|ui| {
-                    ui.colored_label(ROJO, "Algunos accesos son de todos los usuarios y necesitan administrador.");
+                    ui.colored_label(ROJO, t("Algunos accesos son de todos los usuarios y necesitan administrador.", "Some shortcuts belong to all users and need administrator rights."));
                     self.boton_admin(ui);
                 });
             }
             ui.add_space(6.0);
-            self.ed_app.vistas(ui, "Original", None);
+            self.ed_app.vistas(ui, None);
             ui.add_space(4.0);
             self.ed_app.controles(ui, &self.pals, false);
             ui.add_space(8.0);
             ui.horizontal(|ui| {
                 let listo = self.ed_app.resultado.is_some();
-                if ui.add_enabled(listo && !g.accesos.is_empty(), egui::Button::new(RichText::new("Aplicar en todos sus accesos").strong())).clicked() {
+                if ui.add_enabled(listo && !g.accesos.is_empty(), egui::Button::new(RichText::new(t("Aplicar en todos sus accesos", "Apply to all its shortcuts")).strong())).clicked() {
                     let img = self.ed_app.resultado.clone().unwrap();
                     let r = acc::aplicar_icono_app(&mut self.h, &g, &img, self.ed_app.nitido());
                     let fallos: Vec<String> = r.iter().filter_map(|(l, r)| r.as_ref().err().map(|e| format!("{l}: {e}"))).collect();
                     if fallos.is_empty() {
-                        self.ok(format!("Icono aplicado en {} accesos de {}.", r.len(), g.nombre));
+                        self.ok(tr!("Icono aplicado en {} accesos de {}.", "Icon applied to {} shortcuts of {}.", r.len(), g.nombre));
                     } else {
-                        self.error(format!("Aplicado con avisos:\n{}", fallos.join("\n")));
+                        self.error(tr!("Aplicado con avisos:\n{}", "Applied with warnings:\n{}", fallos.join("\n")));
                     }
                     self.mini.olvidar(&format!("app|{i}"));
                 }
                 let cambiada = acc::app_cambiada(&self.h, &g);
-                if ui.add_enabled(cambiada, egui::Button::new("Restaurar original")).clicked() {
+                if ui.add_enabled(cambiada, egui::Button::new(t("Restaurar original", "Restore original"))).clicked() {
                     let e = acc::restaurar_app(&mut self.h, &g);
                     if e.is_empty() {
-                        self.ok(format!("{} vuelve a tener su icono original.", g.nombre));
+                        self.ok(tr!("{} vuelve a tener su icono original.", "{} has its original icon back.", g.nombre));
                     } else {
                         self.error(e.join("\n"));
                     }
                     self.mini.olvidar(&format!("app|{i}"));
                     self.ed_app.recargar();
                 }
-                if ui.add_enabled(listo, egui::Button::new("Guardar .ico…")).clicked() {
-                    if let Some(p) = rfd::FileDialog::new().add_filter("Icono", &["ico"]).set_file_name(format!("{}.ico", g.nombre)).save_file() {
+                if ui.add_enabled(listo, egui::Button::new(t("Guardar .ico…", "Save .ico…"))).clicked() {
+                    if let Some(p) = rfd::FileDialog::new().add_filter(t("Icono", "Icon"), &["ico"]).set_file_name(format!("{}.ico", g.nombre)).save_file() {
                         let r = pixel::escribir_ico(&p, self.ed_app.resultado.as_ref().unwrap(), self.ed_app.nitido()).map_err(|e| e.to_string());
-                        self.resultado(r, "Icono guardado.");
+                        self.resultado(r, t("Icono guardado.", "Icon saved."));
                     }
                 }
             });
             if g.tienda.is_some() {
                 ui.add_space(8.0);
                 egui::Frame::group(ui.style()).show(ui, |ui| {
-                    ui.label(RichText::new("Acceso propio para esta app de la Store").strong());
+                    ui.label(RichText::new(t("Acceso propio para esta app de la Store", "Your own shortcut for this Store app")).strong());
                     ui.label(
-                        RichText::new(
+                        RichText::new(t(
                             "Windows no deja cambiar el icono de una app de la Store, pero sí crear un acceso suyo con tu icono. \
                              Fíjalo en Inicio o en la barra desde ahí. Con la app abierta, la barra mostrará su icono original.",
-                        )
+                            "Windows doesn't let you change a Store app's icon, but you can create a shortcut to it with your icon. \
+                             Pin it to Start or the taskbar from there. While the app is open, the taskbar shows its original icon.",
+                        ))
                         .small()
                         .weak(),
                     );
                     let falta_esc = !g.tiene_lugar(catalogo::Lugar::Escritorio);
                     let falta_ini = !g.tiene_lugar(catalogo::Lugar::Inicio);
                     ui.horizontal(|ui| {
-                        ui.add_enabled(falta_esc, egui::Checkbox::new(&mut self.tienda_escritorio, "En el escritorio"));
-                        ui.add_enabled(falta_ini, egui::Checkbox::new(&mut self.tienda_inicio, "En Inicio (carpeta Personalizador)"));
+                        ui.add_enabled(falta_esc, egui::Checkbox::new(&mut self.tienda_escritorio, t("En el escritorio", "On the desktop")));
+                        ui.add_enabled(falta_ini, egui::Checkbox::new(&mut self.tienda_inicio, t("En Inicio (carpeta Personalizador)", "In Start (Personalizador folder)")));
                     });
                     let puede = self.ed_app.resultado.is_some()
                         && ((falta_esc && self.tienda_escritorio) || (falta_ini && self.tienda_inicio));
-                    if ui.add_enabled(puede, egui::Button::new(RichText::new("Crear acceso con este icono").strong())).clicked() {
+                    if ui.add_enabled(puede, egui::Button::new(RichText::new(t("Crear acceso con este icono", "Create shortcut with this icon")).strong())).clicked() {
                         let img = self.ed_app.resultado.clone().unwrap();
                         let r = acc::crear_accesos_tienda(&mut self.h, &g, &img, self.ed_app.nitido(), self.tienda_escritorio, self.tienda_inicio);
                         let fallos: Vec<String> = r.iter().filter_map(|(l, r)| r.as_ref().err().map(|e| format!("{l}: {e}"))).collect();
@@ -834,7 +974,7 @@ impl App {
                         self.app_sel = self.apps.iter().position(|x| x.nombre.eq_ignore_ascii_case(&g.nombre));
                         self.ed_app.recargar();
                         if fallos.is_empty() {
-                            self.ok(format!("Acceso de {} creado en: {}.", g.nombre, hechos.join(" y ")));
+                            self.ok(tr!("Acceso de {} creado en: {}.", "Shortcut for {} created in: {}.", g.nombre, hechos.join(t(" y ", " and "))));
                         } else {
                             self.error(fallos.join("\n"));
                         }
@@ -843,10 +983,12 @@ impl App {
             }
             ui.add_space(10.0);
             ui.label(
-                RichText::new(
+                RichText::new(t(
                     "Si la barra de tareas sigue mostrando el icono anterior, ve a Cambios › Reiniciar Explorador. \
                      Las ventanas de programas que no están anclados usan el icono del propio programa.",
-                )
+                    "If the taskbar still shows the old icon, go to Changes › Restart Explorer. \
+                     Windows of programs that aren't pinned use the program's own icon.",
+                ))
                 .small()
                 .weak(),
             );
@@ -868,22 +1010,22 @@ impl App {
     }
 
     fn lote_apps(&mut self, ui: &mut egui::Ui) {
-        ui.collapsing("Aplicar pixel art a varias apps a la vez", |ui| {
-            ui.label("Usa la paleta y el tamaño elegidos arriba. Cada app se puede restaurar después, una a una o todas desde Cambios.");
+        ui.collapsing(t("Aplicar pixel art a varias apps a la vez", "Apply pixel art to many apps at once"), |ui| {
+            ui.label(t("Usa la paleta y el tamaño elegidos arriba. Cada app se puede restaurar después, una a una o todas desde Cambios.", "Uses the palette and size chosen above. Each app can be restored later, one by one or all at once from Changes."));
             ui.horizontal(|ui| {
-                ui.label("Dónde:");
-                ui.radio_value(&mut self.lote_solo_escritorio, true, "Solo el escritorio");
-                ui.radio_value(&mut self.lote_solo_escritorio, false, "Todo (escritorio, Inicio y barra)");
+                ui.label(t("Dónde:", "Where:"));
+                ui.radio_value(&mut self.lote_solo_escritorio, true, t("Solo el escritorio", "Desktop only"));
+                ui.radio_value(&mut self.lote_solo_escritorio, false, t("Todo (escritorio, Inicio y barra)", "Everything (desktop, Start and taskbar)"));
             });
             if self.lote_solo_escritorio && !self.admin {
-                ui.label(RichText::new("Los accesos del escritorio compartido (de todos los usuarios) necesitan administrador y se saltan.").small().weak());
+                ui.label(RichText::new(t("Los accesos del escritorio compartido (de todos los usuarios) necesitan administrador y se saltan.", "Shortcuts on the shared (all users) desktop need administrator rights and are skipped.")).small().weak());
             }
             let grupos: Vec<GrupoApp> = self.apps.iter().map(|g| self.accesos_lote(g)).filter(|g| !g.accesos.is_empty()).collect();
             let n_accesos: usize = grupos.iter().map(|g| g.accesos.len()).sum();
             let texto = if self.lote_solo_escritorio {
-                format!("Convertir los {n_accesos} accesos del escritorio")
+                tr!("Convertir los {} accesos del escritorio", "Convert the {} desktop shortcuts", n_accesos)
             } else {
-                format!("Convertir las {} apps ({n_accesos} accesos)", grupos.len())
+                tr!("Convertir las {} apps ({} accesos)", "Convert the {} apps ({} shortcuts)", grupos.len(), n_accesos)
             };
             ui.horizontal(|ui| {
                 if ui.add_enabled(n_accesos > 0, egui::Button::new(RichText::new(texto).strong())).clicked() {
@@ -902,13 +1044,13 @@ impl App {
                     self.mini.olvidar_prefijo("app|");
                     self.ed_app.recargar();
                     if fallos.is_empty() {
-                        self.ok(format!("Listo: {hechas} accesos convertidos."));
+                        self.ok(tr!("Listo: {} accesos convertidos.", "Done: {} shortcuts converted.", hechas));
                     } else {
-                        self.error(format!("{hechas} accesos convertidos. No se pudieron {}:\n{}", fallos.len(), fallos.into_iter().take(8).collect::<Vec<_>>().join("\n")));
+                        self.error(tr!("{} accesos convertidos. No se pudieron {}:\n{}", "{} shortcuts converted. {} failed:\n{}", hechas, fallos.len(), fallos.into_iter().take(8).collect::<Vec<_>>().join("\n")));
                     }
                 }
                 let cambiados: Vec<GrupoApp> = grupos.iter().filter(|g| acc::app_cambiada(&self.h, g)).cloned().collect();
-                let txt = if self.lote_solo_escritorio { "Restaurar los del escritorio" } else { "Restaurar todas" };
+                let txt = if self.lote_solo_escritorio { t("Restaurar los del escritorio", "Restore desktop ones") } else { t("Restaurar todas", "Restore all") };
                 if ui.add_enabled(!cambiados.is_empty(), egui::Button::new(txt)).clicked() {
                     let mut errores = vec![];
                     for g in &cambiados {
@@ -917,7 +1059,7 @@ impl App {
                     self.mini.olvidar_prefijo("app|");
                     self.ed_app.recargar();
                     if errores.is_empty() {
-                        self.ok(format!("{} apps vuelven a su icono original.", cambiados.len()));
+                        self.ok(tr!("{} apps vuelven a su icono original.", "{} apps have their original icon back.", cambiados.len()));
                     } else {
                         self.error(errores.into_iter().take(8).collect::<Vec<_>>().join("\n"));
                     }
@@ -943,7 +1085,7 @@ impl App {
                                     Pedido::Cursor(archivo, r.id.to_string())
                                 });
                                 miniatura(ui, t, 32.0);
-                                let mut txt = RichText::new(r.nombre);
+                                let mut txt = RichText::new(r.titulo());
                                 if self.h.tiene(&acc::id_cursor(r.id)) {
                                     txt = txt.color(ACENTO);
                                 }
@@ -970,15 +1112,19 @@ impl App {
                 self.cur_punto_original = punto;
                 self.cur_punto = PUNTOS
                     .iter()
-                    .position(|(_, p)| *p == rol.punto)
+                    .position(|(_, _, p)| *p == rol.punto)
                     .unwrap_or(0);
             }
             self.ed_cur.recalcular(ui.ctx(), &self.pals);
 
-            ui.heading(rol.nombre);
+            ui.heading(rol.titulo());
             ui.label(
                 RichText::new(if original.is_empty() {
-                    "Original: cursor integrado de Windows".to_string()
+                    t(
+                        "Original: cursor integrado de Windows",
+                        "Original: built-in Windows cursor",
+                    )
+                    .to_string()
                 } else {
                     format!(
                         "Original: {}",
@@ -1003,16 +1149,16 @@ impl App {
                 }
                 None => None,
             };
-            self.ed_cur.vistas(ui, "Original", extra.as_ref());
+            self.ed_cur.vistas(ui, extra.as_ref());
             self.ed_cur.controles(ui, &self.pals, true);
-            if self.ed_cur.fuente == Fuente::Imagen && self.ed_cur.archivo_cursor.is_none() {
+            if self.ed_cur.fuente != Fuente::Original && self.ed_cur.archivo_cursor.is_none() {
                 ui.horizontal(|ui| {
-                    ui.label("Punto que hace clic");
+                    ui.label(t("Punto que hace clic", "Click point"));
                     egui::ComboBox::from_id_salt("punto")
-                        .selected_text(PUNTOS[self.cur_punto].0)
+                        .selected_text(t(PUNTOS[self.cur_punto].0, PUNTOS[self.cur_punto].1))
                         .show_ui(ui, |ui| {
-                            for (i, (n, _)) in PUNTOS.iter().enumerate() {
-                                ui.selectable_value(&mut self.cur_punto, i, *n);
+                            for (i, (es, en, _)) in PUNTOS.iter().enumerate() {
+                                ui.selectable_value(&mut self.cur_punto, i, t(es, en));
                             }
                         });
                 });
@@ -1023,7 +1169,9 @@ impl App {
                 if ui
                     .add_enabled(
                         listo,
-                        egui::Button::new(RichText::new("Aplicar cursor").strong()),
+                        egui::Button::new(
+                            RichText::new(t("Aplicar cursor", "Apply cursor")).strong(),
+                        ),
                     )
                     .clicked()
                 {
@@ -1031,7 +1179,7 @@ impl App {
                         acc::aplicar_cursor(
                             &mut self.h,
                             rol.id,
-                            rol.nombre,
+                            rol.titulo(),
                             FuenteCursor::Archivo(&f),
                         )
                     } else {
@@ -1039,12 +1187,12 @@ impl App {
                         let p = if self.ed_cur.fuente == Fuente::Original {
                             self.cur_punto_original
                         } else {
-                            PUNTOS[self.cur_punto].1
+                            PUNTOS[self.cur_punto].2
                         };
                         acc::aplicar_cursor(
                             &mut self.h,
                             rol.id,
-                            rol.nombre,
+                            rol.titulo(),
                             FuenteCursor::Imagen {
                                 img: &img,
                                 punto: p,
@@ -1054,53 +1202,77 @@ impl App {
                     };
                     self.resultado(
                         r,
-                        "Cursor aplicado. Ya lo deberías ver al pasar por encima.",
+                        t(
+                            "Cursor aplicado. Ya lo deberías ver al pasar por encima.",
+                            "Cursor applied. You should see it when you hover.",
+                        ),
                     );
                     self.mini.olvidar(&format!("cur|{}", rol.id));
                 }
                 let cambiado = self.h.tiene(&acc::id_cursor(rol.id));
                 if ui
-                    .add_enabled(cambiado, egui::Button::new("Restaurar original"))
+                    .add_enabled(
+                        cambiado,
+                        egui::Button::new(t("Restaurar original", "Restore original")),
+                    )
                     .clicked()
                 {
                     let r = acc::restaurar_cursor(&mut self.h, rol.id);
-                    self.resultado(r, "Cursor original restaurado.");
+                    self.resultado(
+                        r,
+                        t("Cursor original restaurado.", "Original cursor restored."),
+                    );
                     self.mini.olvidar(&format!("cur|{}", rol.id));
                     self.ed_cur.recargar();
                 }
             });
             ui.separator();
-            ui.collapsing("Pixel art en todos los cursores", |ui| {
-                ui.label("Convierte los 17 cursores con la paleta y el tamaño de arriba.");
-                if ui.button("Convertir todos los cursores").clicked() {
-                    let mut fallos = vec![];
-                    for r in ROLES {
-                        let orig = acc::cursor_original(&self.h, r.id);
-                        let Some((img, p)) = win::imagen_cursor(&orig, r.id, 64) else {
-                            continue;
-                        };
-                        let px = pixel::pixelar(&img, &self.ed_cur.op, &self.pals);
-                        if let Err(e) = acc::aplicar_cursor(
-                            &mut self.h,
-                            r.id,
-                            r.nombre,
-                            FuenteCursor::Imagen {
-                                img: &px,
-                                punto: p,
-                                nitido: true,
-                            },
-                        ) {
-                            fallos.push(format!("{}: {e}", r.nombre));
+            ui.collapsing(
+                t(
+                    "Pixel art en todos los cursores",
+                    "Pixel art on every cursor",
+                ),
+                |ui| {
+                    ui.label(t(
+                        "Convierte los 17 cursores con la paleta y el tamaño de arriba.",
+                        "Converts all 17 cursors with the palette and size above.",
+                    ));
+                    if ui
+                        .button(t("Convertir todos los cursores", "Convert all cursors"))
+                        .clicked()
+                    {
+                        let mut fallos = vec![];
+                        for r in ROLES {
+                            let orig = acc::cursor_original(&self.h, r.id);
+                            let Some((img, p)) = win::imagen_cursor(&orig, r.id, 64) else {
+                                continue;
+                            };
+                            let px = pixel::pixelar(&img, &self.ed_cur.op, &self.pals);
+                            if let Err(e) = acc::aplicar_cursor(
+                                &mut self.h,
+                                r.id,
+                                r.titulo(),
+                                FuenteCursor::Imagen {
+                                    img: &px,
+                                    punto: p,
+                                    nitido: true,
+                                },
+                            ) {
+                                fallos.push(format!("{}: {e}", r.titulo()));
+                            }
+                        }
+                        self.mini.olvidar_prefijo("cur|");
+                        if fallos.is_empty() {
+                            self.ok(t(
+                                "Los 17 cursores ahora son pixel art.",
+                                "All 17 cursors are now pixel art.",
+                            ));
+                        } else {
+                            self.error(fallos.join("\n"));
                         }
                     }
-                    self.mini.olvidar_prefijo("cur|");
-                    if fallos.is_empty() {
-                        self.ok("Los 17 cursores ahora son pixel art.");
-                    } else {
-                        self.error(fallos.join("\n"));
-                    }
-                }
-            });
+                },
+            );
         });
     }
 
@@ -1114,7 +1286,7 @@ impl App {
                 egui::ScrollArea::vertical()
                     .id_salt("scroll_carp")
                     .show(ui, |ui| {
-                        ui.label(RichText::new("Carpetas").strong());
+                        ui.label(RichText::new(t("Carpetas", "Folders")).strong());
                         for (i, (n, p)) in self.carpetas.clone().iter().enumerate() {
                             ui.horizontal(|ui| {
                                 let ruta = p.to_string_lossy().to_string();
@@ -1134,7 +1306,10 @@ impl App {
                                 }
                             });
                         }
-                        if ui.button("Agregar otra carpeta…").clicked() {
+                        if ui
+                            .button(t("Agregar otra carpeta…", "Add another folder…"))
+                            .clicked()
+                        {
                             if let Some(p) = rfd::FileDialog::new().pick_folder() {
                                 let n = p
                                     .file_name()
@@ -1145,14 +1320,14 @@ impl App {
                             }
                         }
                         ui.add_space(8.0);
-                        ui.label(RichText::new("Iconos del sistema").strong());
+                        ui.label(RichText::new(t("Iconos del sistema", "System icons")).strong());
                         for (i, s) in SISTEMA.iter().enumerate() {
                             ui.horizontal(|ui| {
                                 let t = self.mini.ver(&format!("sis|{i}"), || {
                                     Pedido::Shell(format!("::{}", s.clsid))
                                 });
                                 miniatura(ui, t, 28.0);
-                                let mut txt = RichText::new(s.nombre);
+                                let mut txt = RichText::new(s.titulo());
                                 if self.h.tiene(&acc::id_sistema(s.clsid, s.valor)) {
                                     txt = txt.color(ACENTO);
                                 }
@@ -1175,7 +1350,7 @@ impl App {
                 }
                 SelCarpeta::Sistema(i) => {
                     let s = &SISTEMA[i];
-                    (format!("sis|{i}"), s.nombre.to_string(), format!("::{}", s.clsid), acc::id_sistema(s.clsid, s.valor), format!("sis|{i}"))
+                    (format!("sis|{i}"), s.titulo().to_string(), format!("::{}", s.clsid), acc::id_sistema(s.clsid, s.valor), format!("sis|{i}"))
                 }
             };
             let h = &self.h;
@@ -1186,12 +1361,12 @@ impl App {
             if let SelCarpeta::Usuario(_) = self.carp_sel {
                 ui.label(RichText::new(self.ruta_visible(std::path::Path::new(&nombre_shell))).small().weak());
             }
-            self.ed_carp.vistas(ui, "Original", None);
+            self.ed_carp.vistas(ui, None);
             self.ed_carp.controles(ui, &self.pals, false);
             ui.add_space(8.0);
             ui.horizontal(|ui| {
                 let listo = self.ed_carp.resultado.is_some();
-                if ui.add_enabled(listo, egui::Button::new(RichText::new("Aplicar icono").strong())).clicked() {
+                if ui.add_enabled(listo, egui::Button::new(RichText::new(t("Aplicar icono", "Apply icon")).strong())).clicked() {
                     let img = self.ed_carp.resultado.clone().unwrap();
                     let nit = self.ed_carp.nitido();
                     let r = match self.carp_sel {
@@ -1201,19 +1376,19 @@ impl App {
                         }
                         SelCarpeta::Sistema(i) => acc::aplicar_sistema(&mut self.h, &SISTEMA[i], &img, nit),
                     };
-                    self.resultado(r, "Icono aplicado.");
+                    self.resultado(r, t("Icono aplicado.", "Icon applied."));
                     self.mini.olvidar(&mini);
                 }
-                if ui.add_enabled(cambiado, egui::Button::new("Restaurar original")).clicked() {
+                if ui.add_enabled(cambiado, egui::Button::new(t("Restaurar original", "Restore original"))).clicked() {
                     let r = self.h.restaurar(&id);
                     acc::refrescar_tras(&id);
-                    self.resultado(r, "Icono original restaurado.");
+                    self.resultado(r, t("Icono original restaurado.", "Original icon restored."));
                     self.mini.olvidar(&mini);
                     self.ed_carp.recargar();
                 }
             });
             ui.add_space(8.0);
-            ui.label(RichText::new("Para ver Este equipo, Red o la Papelera en el escritorio: Configuración › Personalización › Temas › Configuración de iconos de escritorio.").small().weak());
+            ui.label(RichText::new(t("Para ver Este equipo, Red o la Papelera en el escritorio: Configuración › Personalización › Temas › Configuración de iconos de escritorio.", "To show This PC, Network or the Recycle Bin on the desktop: Settings › Personalization › Themes › Desktop icon settings.")).small().weak());
         });
     }
 
@@ -1230,7 +1405,7 @@ impl App {
                             .hint_text(".ext")
                             .desired_width(110.0),
                     );
-                    if ui.button("Agregar").clicked() {
+                    if ui.button(t("Agregar", "Add")).clicked() {
                         let mut e = self.tipo_nuevo.trim().to_lowercase();
                         if !e.is_empty() {
                             if !e.starts_with('.') {
@@ -1272,37 +1447,37 @@ impl App {
             self.ed_tipo.preparar(&format!("tipo|{ext}"), || acc::imagen_original(h, &id, || win::icono_shell(&m, 256)));
             self.ed_tipo.recalcular(ui.ctx(), &self.pals);
             let cambiado = self.h.tiene(&id);
-            ui.heading(format!("Archivos {ext}"));
-            ui.label(RichText::new(format!("Tipo registrado: {}", catalogo::progid(&ext))).small().weak());
-            self.ed_tipo.vistas(ui, "Original", None);
+            ui.heading(tr!("Archivos {}", "{} files", ext));
+            ui.label(RichText::new(tr!("Tipo registrado: {}", "Registered type: {}", catalogo::progid(&ext))).small().weak());
+            self.ed_tipo.vistas(ui, None);
             self.ed_tipo.controles(ui, &self.pals, false);
             ui.add_space(8.0);
             ui.horizontal(|ui| {
                 let listo = self.ed_tipo.resultado.is_some();
-                if ui.add_enabled(listo, egui::Button::new(RichText::new("Aplicar icono").strong())).clicked() {
+                if ui.add_enabled(listo, egui::Button::new(RichText::new(t("Aplicar icono", "Apply icon")).strong())).clicked() {
                     let img = self.ed_tipo.resultado.clone().unwrap();
                     let r = acc::aplicar_tipo(&mut self.h, &ext, &img, self.ed_tipo.nitido());
-                    self.resultado(r, format!("Los archivos {ext} tienen icono nuevo.").as_str());
+                    self.resultado(r, tr!("Los archivos {} tienen icono nuevo.", "{} files have a new icon.", ext).as_str());
                     self.mini.olvidar(&format!("tipo|{ext}"));
                 }
-                if ui.add_enabled(cambiado, egui::Button::new("Restaurar original")).clicked() {
+                if ui.add_enabled(cambiado, egui::Button::new(t("Restaurar original", "Restore original"))).clicked() {
                     let r = self.h.restaurar(&id);
                     acc::refrescar_tras(&id);
-                    self.resultado(r, "Icono original restaurado.");
+                    self.resultado(r, t("Icono original restaurado.", "Original icon restored."));
                     self.mini.olvidar(&format!("tipo|{ext}"));
                     self.ed_tipo.recargar();
                 }
             });
             ui.add_space(8.0);
-            ui.label(RichText::new("Las imágenes y los vídeos muestran una miniatura en el Explorador; el icono se ve en las vistas de lista y detalles. Si cambias la app que abre este tipo, el icono vuelve a ser el de esa app.").small().weak());
+            ui.label(RichText::new(t("Las imágenes y los vídeos muestran una miniatura en el Explorador; el icono se ve en las vistas de lista y detalles. Si cambias la app que abre este tipo, el icono vuelve a ser el de esa app.", "Images and videos show a thumbnail in Explorer; the icon appears in list and details views. If you change the app that opens this type, the icon goes back to that app's.")).small().weak());
         });
     }
 
     // ------------------------------------------------------------ Cambios
 
     fn pagina_cambios(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Cambios hechos");
-        ui.label(RichText::new("Todo lo que cambia el Personalizador queda aquí con su original guardado. Restaurar lo deja exactamente como estaba.").weak());
+        ui.heading(t("Cambios hechos", "Changes made"));
+        ui.label(RichText::new(t("Todo lo que cambia el Personalizador queda aquí con su original guardado. Restaurar lo deja exactamente como estaba.", "Everything Personalizador changes is listed here with its original saved. Restoring puts it back exactly as it was.")).weak());
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             let n = self.h.cambios.len();
@@ -1310,16 +1485,24 @@ impl App {
                 if ui
                     .add_enabled(
                         n > 0,
-                        egui::Button::new(RichText::new(format!("Restaurar todo ({n})")).strong()),
+                        egui::Button::new(
+                            RichText::new(tr!("Restaurar todo ({})", "Restore everything ({})", n))
+                                .strong(),
+                        ),
                     )
                     .clicked()
                 {
                     self.confirmar_todo = true;
                 }
             } else {
-                ui.colored_label(ROJO, format!("¿Restaurar los {n} cambios?"));
+                ui.colored_label(
+                    ROJO,
+                    tr!("¿Restaurar los {} cambios?", "Restore all {} changes?", n),
+                );
                 if ui
-                    .button(RichText::new("Sí, restaurar todo").strong())
+                    .button(
+                        RichText::new(t("Sí, restaurar todo", "Yes, restore everything")).strong(),
+                    )
                     .clicked()
                 {
                     let e = self.h.restaurar_todo();
@@ -1332,25 +1515,31 @@ impl App {
                     self.ed_tipo.recargar();
                     self.confirmar_todo = false;
                     if e.is_empty() {
-                        self.ok("Todo restaurado.");
+                        self.ok(t("Todo restaurado.", "Everything restored."));
                     } else {
                         self.error(e.join("\n"));
                     }
                 }
-                if ui.button("Cancelar").clicked() {
+                if ui.button(t("Cancelar", "Cancel")).clicked() {
                     self.confirmar_todo = false;
                 }
             }
-            if ui.button("Refrescar iconos").clicked() {
+            if ui.button(t("Refrescar iconos", "Refresh icons")).clicked() {
                 win::refrescar_iconos();
                 self.mini.tex.clear();
-                self.ok("Iconos refrescados.");
+                self.ok(t("Iconos refrescados.", "Icons refreshed."));
             }
-            if ui.button("Reiniciar Explorador").clicked() {
+            if ui
+                .button(t("Reiniciar Explorador", "Restart Explorer"))
+                .clicked()
+            {
                 win::reiniciar_explorador();
-                self.ok("Explorador reiniciado.");
+                self.ok(t("Explorador reiniciado.", "Explorer restarted."));
             }
-            if ui.button("Abrir carpeta de datos").clicked() {
+            if ui
+                .button(t("Abrir carpeta de datos", "Open data folder"))
+                .clicked()
+            {
                 let d = hist::carpeta_datos();
                 let _ = std::fs::create_dir_all(&d);
                 win::abrir_en_explorador(&d);
@@ -1361,8 +1550,11 @@ impl App {
             ui.add_space(30.0);
             ui.vertical_centered(|ui| {
                 ui.label(
-                    RichText::new("Todavía no hay cambios. Tu Windows está como lo dejaste.")
-                        .weak(),
+                    RichText::new(t(
+                        "Todavía no hay cambios. Tu Windows está como lo dejaste.",
+                        "No changes yet. Your Windows is just as you left it.",
+                    ))
+                    .weak(),
                 )
             });
             return;
@@ -1376,10 +1568,10 @@ impl App {
                 grupos.sort();
                 grupos.dedup();
                 for g in grupos {
-                    ui.label(RichText::new(g).strong().color(ACENTO));
+                    ui.label(RichText::new(idioma::grupo(g)).strong().color(ACENTO));
                     for c in self.h.cambios.iter().filter(|c| c.grupo == g) {
                         ui.horizontal(|ui| {
-                            if ui.small_button("Restaurar").clicked() {
+                            if ui.small_button(t("Restaurar", "Restore")).clicked() {
                                 restaurar = Some(c.id.clone());
                             }
                             ui.label(&c.titulo);
@@ -1396,7 +1588,7 @@ impl App {
             self.ed_cur.recargar();
             self.ed_carp.recargar();
             self.ed_tipo.recargar();
-            self.resultado(r, "Restaurado.");
+            self.resultado(r, t("Restaurado.", "Restored."));
         }
     }
 }
@@ -1418,15 +1610,36 @@ impl eframe::App for App {
                         .size(18.0)
                         .color(ACENTO),
                 );
-                ui.label(RichText::new("iconos · cursores · carpetas · tipos de archivo").weak());
+                ui.label(
+                    RichText::new(t(
+                        "iconos · cursores · carpetas · tipos de archivo",
+                        "icons · cursors · folders · file types",
+                    ))
+                    .weak(),
+                );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let mut en = idioma::ingles();
+                    ui.selectable_value(&mut en, true, "EN")
+                        .on_hover_text("English");
+                    ui.selectable_value(&mut en, false, "ES")
+                        .on_hover_text("Español");
+                    if en != idioma::ingles() {
+                        idioma::poner(en);
+                        self.cambio_idioma();
+                    }
+                    ui.separator();
                     if self.admin {
-                        ui.label(RichText::new("Administrador").color(ACENTO));
+                        ui.label(RichText::new(t("Administrador", "Administrator")).color(ACENTO));
                     } else {
                         self.boton_admin(ui);
                     }
                     ui.label(
-                        RichText::new(format!("{} cambios guardados", self.h.cambios.len())).weak(),
+                        RichText::new(tr!(
+                            "{} cambios guardados",
+                            "{} saved changes",
+                            self.h.cambios.len()
+                        ))
+                        .weak(),
                     );
                 });
             });
@@ -1438,7 +1651,7 @@ impl eframe::App for App {
                 ui.horizontal(|ui| {
                     ui.colored_label(if es_error { ROJO } else { ACENTO }, m);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.small_button("Cerrar").clicked() {
+                        if ui.small_button(t("Cerrar", "Close")).clicked() {
                             self.aviso = None;
                         }
                     });
@@ -1453,10 +1666,13 @@ impl eframe::App for App {
                 ui.add_space(8.0);
                 for (p, n) in [
                     (Pagina::Apps, "Apps"),
-                    (Pagina::Cursores, "Cursores"),
-                    (Pagina::Carpetas, "Carpetas y sistema"),
-                    (Pagina::Tipos, "Tipos de archivo"),
-                    (Pagina::Cambios, "Cambios"),
+                    (Pagina::Cursores, t("Cursores", "Cursors")),
+                    (
+                        Pagina::Carpetas,
+                        t("Carpetas y sistema", "Folders & system"),
+                    ),
+                    (Pagina::Tipos, t("Tipos de archivo", "File types")),
+                    (Pagina::Cambios, t("Cambios", "Changes")),
                 ] {
                     let sel = self.pagina == p;
                     let txt = if sel {
@@ -1487,7 +1703,7 @@ impl eframe::App for App {
                             .clone();
                         ui.add(egui::Image::new(&m).fit_to_exact_size(egui::vec2(16.0, 16.0)));
                         ui.label(
-                            RichText::new("¿Te sirve? Apóyame")
+                            RichText::new(t("¿Te sirve? Apóyame", "Like it? Support me"))
                                 .small()
                                 .color(Color32::from_rgb(255, 204, 117)),
                         );
